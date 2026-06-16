@@ -213,6 +213,29 @@
   .add-room-row {
     display: flex; justify-content: center;
   }
+
+  /* ── ELECTRICITY ── */
+  .elec-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--amber-bg);
+    border: 0.5px solid rgba(133,79,11,0.2);
+    border-radius: var(--radius-sm);
+  }
+  .elec-label {
+    font-size: 10px; font-weight: 700; color: var(--amber-text);
+    text-transform: uppercase; letter-spacing: 0.4px;
+    margin-bottom: 5px; display: flex; align-items: center; gap: 4px;
+  }
+  .elec-row {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--amber-text); margin-top: 2px;
+  }
+  .elec-bill {
+    font-size: 13px; font-weight: 700;
+    color: var(--amber); margin-top: 5px;
+    border-top: 0.5px solid rgba(133,79,11,0.15); padding-top: 5px;
+  }
   .add-room-btn {
     display: flex; align-items: center; gap: 6px;
     border: 1px dashed var(--border-md);
@@ -367,12 +390,13 @@
   </div>
   <div class="nav-right">
     <span class="sync-dot" id="syncDot"></span>
-    <span class="sync-label" id="syncLabel">Connecting...</span>
+    <span class="sync-label" id="syncLabel">Connected</span>
   </div>
 </nav>
 
 <div class="container">
 
+  <!-- CONFIG BANNER (shown until API URL is set) -->
   <div class="config-banner" id="configBanner" style="display:none">
     <strong>One-time setup:</strong> Paste your Google Apps Script Web App URL below to connect your Google Sheet.
     <div class="config-input-row">
@@ -381,6 +405,7 @@
     </div>
   </div>
 
+  <!-- STATS -->
   <div class="stats" id="stats">
     <div class="stat"><div class="stat-label">Total Rooms</div><div class="stat-val blue" id="st-total">—</div></div>
     <div class="stat"><div class="stat-label">Occupied</div><div class="stat-val blue" id="st-occ">—</div></div>
@@ -388,6 +413,7 @@
     <div class="stat"><div class="stat-label">Monthly Income</div><div class="stat-val green" id="st-income">—</div></div>
   </div>
 
+  <!-- BUILDINGS -->
   <div class="section-header">
     <div class="section-title">Buildings</div>
     <button class="btn primary" onclick="openModal('building')">
@@ -401,36 +427,25 @@
 
 </div>
 
+<!-- MODAL -->
 <div class="modal-overlay" id="modalOverlay" style="display:none" onclick="closeModalOnOverlay(event)">
   <div class="modal" id="modalBox"></div>
 </div>
 
+<!-- TOAST -->
 <div class="toast" id="toast"></div>
 
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
 const API_KEY = 'pm_api_url';
 
-function getApiUrl() { 
-  try {
-    const val = localStorage.getItem(API_KEY);
-    if (!val || val === 'null' || val === 'undefined' || val.trim() === '') return '';
-    return val.trim();
-  } catch (e) {
-    return ''; // Secure fallback if localStorage access is blocked by browser rules
-  }
-}
-
+function getApiUrl() { return localStorage.getItem(API_KEY) || ''; }
 function saveApiUrl() {
   const val = document.getElementById('apiUrlInput').value.trim();
   if (!val.startsWith('https://script.google.com')) {
     toast('Paste a valid Apps Script URL'); return;
   }
-  try {
-    localStorage.setItem(API_KEY, val);
-  } catch(e) {
-    toast('Storage access blocked. Running in temporary window mode.');
-  }
+  localStorage.setItem(API_KEY, val);
   document.getElementById('configBanner').style.display = 'none';
   loadData();
 }
@@ -445,8 +460,7 @@ async function loadData() {
   const url = getApiUrl();
   if (!url) {
     document.getElementById('configBanner').style.display = 'block';
-    setSync('error', 'Setup Needed');
-    renderAll();
+    renderBuildings();
     return;
   }
   setSync('syncing', 'Loading…');
@@ -457,15 +471,10 @@ async function loadData() {
     renderAll();
   } catch(e) {
     setSync('error', 'Offline');
-    toast('Could not reach Google Sheet — using local layout fallback');
-    
-    let cached = null;
-    try { cached = localStorage.getItem('pm_cache'); } catch(err) {}
-    
-    if (cached && cached !== 'null' && cached !== 'undefined') { 
-      try { appData = JSON.parse(cached); } catch(je) {}
-    }
-    renderAll();
+    toast('Could not reach Google Sheet — showing cached data');
+    const cached = localStorage.getItem('pm_cache');
+    if (cached) { appData = JSON.parse(cached); renderAll(); }
+    else renderBuildings();
   }
 }
 
@@ -474,10 +483,7 @@ async function saveData() {
   if (!url) { renderAll(); return; }
   isSaving = true;
   setSync('syncing', 'Saving…');
-  try {
-    localStorage.setItem('pm_cache', JSON.stringify(appData));
-  } catch(e) {}
-  
+  localStorage.setItem('pm_cache', JSON.stringify(appData));
   try {
     await fetch(url, {
       method: 'POST',
@@ -497,16 +503,15 @@ async function saveData() {
 // ── SYNC STATUS ───────────────────────────────────────────────────────────────
 function setSync(state, label) {
   const dot = document.getElementById('syncDot');
-  if(dot) dot.className = 'sync-dot ' + (state === 'ok' ? '' : state);
-  const lbl = document.getElementById('syncLabel');
-  if(lbl) lbl.textContent = label;
+  dot.className = 'sync-dot ' + (state === 'ok' ? '' : state);
+  document.getElementById('syncLabel').textContent = label;
 }
 
 // ── COMPUTED ──────────────────────────────────────────────────────────────────
-function totalRooms() { return (appData && appData.buildings) ? appData.buildings.reduce((a,b)=>a+(b.rooms?b.rooms.length:0),0) : 0; }
-function occupiedRooms() { return (appData && appData.buildings) ? appData.buildings.reduce((a,b)=>a+(b.rooms?b.rooms.filter(r=>r.status==='occupied').length:0),0) : 0; }
+function totalRooms() { return appData.buildings.reduce((a,b)=>a+b.rooms.length,0); }
+function occupiedRooms() { return appData.buildings.reduce((a,b)=>a+b.rooms.filter(r=>r.status==='occupied').length,0); }
 function vacantRooms() { return totalRooms() - occupiedRooms(); }
-function monthlyIncome() { return (appData && appData.buildings) ? appData.buildings.reduce((a,b)=>a+(b.rooms?b.rooms.filter(r=>r.status==='occupied').reduce((x,r)=>x+(r.rent||0),0):0),0) : 0; }
+function monthlyIncome() { return appData.buildings.reduce((a,b)=>a+b.rooms.filter(r=>r.status==='occupied').reduce((x,r)=>x+(r.rent||0),0),0); }
 
 function renderStats() {
   document.getElementById('st-total').textContent = totalRooms();
@@ -520,8 +525,8 @@ function renderAll() { renderStats(); renderBuildings(); }
 
 function renderBuildings() {
   const list = document.getElementById('buildings-list');
-  if (!appData || !appData.buildings || !appData.buildings.length) {
-    list.innerHTML = `<div class="empty"><i class="ti ti-building-off"></i><p>No buildings yet</p><span>Add your first building above to get started</span></div>`;
+  if (!appData.buildings.length) {
+    list.innerHTML = `<div class="empty"><i class="ti ti-building-off"></i><p>No buildings yet</p><span>Add your first building to get started</span></div>`;
     return;
   }
   list.innerHTML = appData.buildings.map(b => buildingHTML(b)).join('');
@@ -534,9 +539,9 @@ function fmtDate(d) {
 }
 
 function buildingHTML(b) {
-  const occ = b.rooms ? b.rooms.filter(r=>r.status==='occupied').length : 0;
-  const vac = b.rooms ? b.rooms.filter(r=>r.status==='vacant').length : 0;
-  const roomsHTML = b.rooms ? b.rooms.map(r => roomHTML(b.id, r)).join('') : '';
+  const occ = b.rooms.filter(r=>r.status==='occupied').length;
+  const vac = b.rooms.filter(r=>r.status==='vacant').length;
+  const roomsHTML = b.rooms.map(r => roomHTML(b.id, r)).join('');
   return `
   <div class="building-card">
     <div class="building-header ${b.open===false?'collapsed':''}" onclick="toggleBuilding('${b.id}')">
@@ -557,7 +562,7 @@ function buildingHTML(b) {
     </div>
     ${b.open!==false ? `
     <div class="rooms-body">
-      ${b.rooms && b.rooms.length ? `<div class="rooms-grid">${roomsHTML}</div>` : `<div style="text-align:center;padding:16px 0;color:var(--text3);font-size:13px">No rooms yet — add one below</div>`}
+      ${b.rooms.length ? `<div class="rooms-grid">${roomsHTML}</div>` : `<div style="text-align:center;padding:16px 0;color:var(--text3);font-size:13px">No rooms yet — add one below</div>`}
       <div class="add-room-row">
         <button class="add-room-btn" onclick="openModal('room','${b.id}')">
           <i class="ti ti-plus"></i> Add Room
@@ -589,10 +594,27 @@ function roomHTML(bid, r) {
     <div class="room-status">${r.status==='occupied'?'● Occupied':'○ Vacant'}</div>
     ${tenantSection}
     <div class="room-rent">₹${(r.rent||0).toLocaleString('en-IN')}/mo</div>
+    ${elecHTML(r)}
     <div class="room-actions">
       ${actions}
       <button class="btn sm danger" onclick="deleteRoom('${bid}','${r.id}')"><i class="ti ti-trash"></i></button>
     </div>
+  </div>`;
+}
+
+function elecHTML(r) {
+  const e = r.elec;
+  if (!e || !e.rate) return '';
+  const units = (e.prev != null && e.curr != null) ? Math.max(0, e.curr - e.prev) : null;
+  const bill = units !== null ? units * e.rate : null;
+  return `
+  <div class="elec-box">
+    <div class="elec-label"><i class="ti ti-bolt"></i> Electricity</div>
+    <div class="elec-row"><span>Rate</span><span>₹${e.rate}/unit</span></div>
+    ${e.prev != null ? `<div class="elec-row"><span>Prev reading</span><span>${e.prev}</span></div>` : ''}
+    ${e.curr != null ? `<div class="elec-row"><span>Curr reading</span><span>${e.curr}</span></div>` : ''}
+    ${units !== null ? `<div class="elec-row"><span>Units used</span><span>${units}</span></div>` : ''}
+    ${bill !== null ? `<div class="elec-bill">⚡ Bill: ₹${bill.toLocaleString('en-IN')}</div>` : ''}
   </div>`;
 }
 
@@ -651,6 +673,12 @@ function openModal(type, ...args) {
         <div class="form-group"><label>Move-out Date</label><input id="f-tout" type="date" value="${t&&t.moveOut?t.moveOut:''}" /></div>
       </div>
       <div class="form-group"><label>Monthly Rent (₹)</label><input id="f-rent" type="number" value="${r?r.rent:''}" /></div>
+      <div style="margin:14px 0 6px;font-size:12px;font-weight:700;color:var(--amber-text);display:flex;align-items:center;gap:5px"><i class="ti ti-bolt"></i> ELECTRICITY</div>
+      <div class="form-row">
+        <div class="form-group"><label>Rate (₹/unit)</label><input id="f-erate" type="number" placeholder="8" value="${r&&r.elec?r.elec.rate:''}" /></div>
+        <div class="form-group"><label>Prev Reading</label><input id="f-eprev" type="number" placeholder="1200" value="${r&&r.elec&&r.elec.prev!=null?r.elec.prev:''}" /></div>
+        <div class="form-group"><label>Curr Reading</label><input id="f-ecurr" type="number" placeholder="1350" value="${r&&r.elec&&r.elec.curr!=null?r.elec.curr:''}" /></div>
+      </div>
       <div class="modal-actions">
         <button class="btn" onclick="closeModal()">Cancel</button>
         <button class="btn primary" onclick="saveTenant('${bid}','${rid}')">Save Tenant</button>
@@ -716,7 +744,6 @@ function saveRoom(bid) {
   const rent = parseInt(document.getElementById('f-rent').value) || 0;
   if (!num) { toast('Enter a room number'); return; }
   const b = appData.buildings.find(x=>x.id===bid);
-  if (!b.rooms) b.rooms = [];
   b.rooms.push({ id: uid(), num, type, rent, status: 'vacant', tenant: null });
   closeModal(); saveData(); renderAll();
 }
@@ -737,6 +764,14 @@ function saveTenant(bid, rid) {
     };
     const rent = parseInt(document.getElementById('f-rent').value);
     if (rent) r.rent = rent;
+    const erate = parseFloat(document.getElementById('f-erate').value);
+    const eprev = document.getElementById('f-eprev').value;
+    const ecurr = document.getElementById('f-ecurr').value;
+    r.elec = {
+      rate: erate || 0,
+      prev: eprev !== '' ? parseFloat(eprev) : null,
+      curr: ecurr !== '' ? parseFloat(ecurr) : null
+    };
   }
   closeModal(); saveData(); renderAll();
 }
@@ -745,7 +780,6 @@ function saveTenant(bid, rid) {
 let toastTimer;
 function toast(msg) {
   const el = document.getElementById('toast');
-  if(!el) return;
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
