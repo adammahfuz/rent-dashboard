@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Property Manager</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f5f3;
+    --surface: #ffffff;
+    --surface2: #f0efeb;
+    --border: rgba(0,0,0,0.1);
+    --border-md: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #6b6b68;
+    --text3: #999994;
+    --blue: #185FA5;
+    --blue-bg: #E6F1FB;
+    --blue-text: #0C447C;
+    --green: #0F6E56;
+    --green-bg: #E1F5EE;
+    --green-text: #085041;
+    --amber: #854F0B;
+    --amber-bg: #FAEEDA;
+    --amber-text: #633806;
+    --red: #A32D2D;
+    --red-bg: #FCEBEB;
+    --red-text: #791F1F;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ── TOP NAV ── */
+  .nav {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .nav-brand i { font-size: 20px; color: var(--blue); }
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .sync-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    transition: background 0.3s;
+  }
+  .sync-dot.syncing { background: var(--amber); animation: pulse 1s infinite; }
+  .sync-dot.error { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .sync-label { font-size: 12px; color: var(--text2); }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px 60px; }
+
+  /* ── STATS ── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-val { font-size: 26px; font-weight: 600; line-height: 1; }
+  .stat-val.blue { color: var(--blue); }
+  .stat-val.green { color: var(--green); }
+  .stat-val.amber { color: var(--amber); }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    padding: 7px 13px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--text);
+    transition: background 0.15s, transform 0.1s;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--surface2); }
+  .btn:active { transform: scale(0.97); }
+  .btn i { font-size: 15px; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: var(--blue-text); }
+  .btn.success { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.success:hover { background: var(--green-text); }
+  .btn.danger { color: var(--red); border-color: rgba(163,45,45,0.25); }
+  .btn.danger:hover { background: var(--red-bg); }
+  .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .btn.sm i { font-size: 13px; }
+
+  /* ── BUILDING CARD ── */
+  .building-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .building-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .building-header:hover { background: var(--surface2); }
+  .building-left { display: flex; align-items: center; gap: 12px; }
+  .building-icon {
+    width: 38px; height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--blue-bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .building-icon i { font-size: 20px; color: var(--blue-text); }
+  .building-name { font-size: 15px; font-weight: 600; }
+  .building-addr { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .building-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 20px;
+  }
+  .badge.occupied { background: var(--blue-bg); color: var(--blue-text); }
+  .badge.vacant { background: var(--green-bg); color: var(--green-text); }
+  .chevron { font-size: 18px; color: var(--text3); transition: transform 0.2s; }
+  .collapsed .chevron { transform: rotate(-90deg); }
+
+  /* ── ROOMS ── */
+  .rooms-body { border-top: 0.5px solid var(--border); padding: 16px 18px; }
+  .rooms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .room-card {
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    position: relative;
+    transition: box-shadow 0.15s;
+  }
+  .room-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+  .room-card.occupied { border-color: #B5D4F4; background: #f4f9ff; }
+  .room-card.vacant { border-color: #9FE1CB; background: #f2fbf7; }
+  .room-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+  .room-num { font-size: 14px; font-weight: 700; }
+  .room-type { font-size: 10px; font-weight: 600; color: var(--text3); background: var(--surface2); padding: 2px 6px; border-radius: 4px; }
+  .room-status { font-size: 11px; font-weight: 600; margin-bottom: 8px; }
+  .room-card.occupied .room-status { color: var(--blue); }
+  .room-card.vacant .room-status { color: var(--green); }
+  .tenant-name { font-size: 13px; font-weight: 500; margin-bottom: 3px; }
+  .tenant-meta { font-size: 11px; color: var(--text2); display: flex; align-items: center; gap: 3px; margin-top: 2px; }
+  .tenant-meta i { font-size: 11px; }
+  .room-rent { font-size: 13px; font-weight: 600; color: var(--text2); margin-top: 8px; }
+  .room-actions { display: flex; gap: 5px; margin-top: 10px; flex-wrap: wrap; }
+
+  .add-room-row {
+    display: flex; justify-content: center;
+  }
+  .add-room-btn {
+    display: flex; align-items: center; gap: 6px;
+    border: 1px dashed var(--border-md);
+    border-radius: var(--radius-sm);
+    padding: 9px 18px;
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 500;
+    background: transparent;
+    transition: background 0.15s, color 0.15s;
+    width: 100%;
+    justify-content: center;
+  }
+  .add-room-btn:hover { background: var(--surface2); color: var(--text); }
+
+  /* ── EMPTY STATE ── */
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text2);
+    border: 1px dashed var(--border-md);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+  }
+  .empty i { font-size: 36px; color: var(--text3); margin-bottom: 10px; display: block; }
+  .empty p { font-size: 14px; margin-bottom: 4px; font-weight: 500; }
+  .empty span { font-size: 12px; color: var(--text3); }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .modal {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border);
+    padding: 24px;
+    width: 100%;
+    max-width: 380px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-title i { font-size: 18px; color: var(--blue); }
+  .form-group { margin-bottom: 13px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: var(--text2); display: block; margin-bottom: 5px; }
+  .form-group input,
+  .form-group select {
+    width: 100%;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    padding: 9px 11px;
+    font-size: 14px;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus,
+  .form-group select:focus { border-color: var(--blue); }
+  .form-row { display: flex; gap: 10px; }
+  .form-row .form-group { flex: 1; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: #1a1a18;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 300;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── LOADING ── */
+  .loader {
+    display: flex; align-items: center; justify-content: center;
+    padding: 60px 0;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--text2);
+    font-size: 14px;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── CONFIG BANNER ── */
+  .config-banner {
+    background: var(--amber-bg);
+    border: 0.5px solid rgba(133,79,11,0.25);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--amber-text);
+    line-height: 1.6;
+  }
+  .config-banner strong { font-weight: 700; }
+  .config-input-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .config-input-row input {
+    flex: 1;
+    border: 0.5px solid rgba(133,79,11,0.35);
+    border-radius: var(--radius-sm);
+    padding: 8px 11px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+    min-width: 0;
+  }
+
+  @media (max-width: 520px) {
+    .nav { padding: 0 14px; }
+    .container { padding: 16px 12px 60px; }
+    .building-header { padding: 12px 14px; }
+    .rooms-body { padding: 12px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">
+    <i class="ti ti-building-estate"></i>
+    Property Manager
+  </div>
+  <div class="nav-right">
+    <span class="sync-dot" id="syncDot"></span>
+    <span class="sync-label" id="syncLabel">Connecting...</span>
+  </div>
+</nav>
+
+<div class="container">
+
+  <div class="config-banner" id="configBanner" style="display:none">
+    <strong>One-time setup:</strong> Paste your Google Apps Script Web App URL below to connect your Google Sheet.
+    <div class="config-input-row">
+      <input type="text" id="apiUrlInput" placeholder="https://script.google.com/macros/s/YOUR_ID/exec" />
+      <button class="btn primary" onclick="saveApiUrl()"><i class="ti ti-plug"></i> Connect</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat"><div class="stat-label">Total Rooms</div><div class="stat-val blue" id="st-total">—</div></div>
+    <div class="stat"><div class="stat-label">Occupied</div><div class="stat-val blue" id="st-occ">—</div></div>
+    <div class="stat"><div class="stat-label">Vacant</div><div class="stat-val amber" id="st-vac">—</div></div>
+    <div class="stat"><div class="stat-label">Monthly Income</div><div class="stat-val green" id="st-income">—</div></div>
+  </div>
+
+  <div class="section-header">
+    <div class="section-title">Buildings</div>
+    <button class="btn primary" onclick="openModal('building')">
+      <i class="ti ti-plus"></i> Add Building
+    </button>
+  </div>
+
+  <div id="buildings-list">
+    <div class="loader"><div class="spinner"></div>Loading data…</div>
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="modalOverlay" style="display:none" onclick="closeModalOnOverlay(event)">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const API_KEY = 'pm_api_url';
+
+function getApiUrl() { 
+  try {
+    const val = localStorage.getItem(API_KEY);
+    if (!val || val === 'null' || val === 'undefined' || val.trim() === '') return '';
+    return val.trim();
+  } catch (e) {
+    return ''; // Secure fallback if localStorage access is blocked by browser rules
+  }
+}
+
+function saveApiUrl() {
+  const val = document.getElementById('apiUrlInput').value.trim();
+  if (!val.startsWith('https://script.google.com')) {
+    toast('Paste a valid Apps Script URL'); return;
+  }
+  try {
+    localStorage.setItem(API_KEY, val);
+  } catch(e) {
+    toast('Storage access blocked. Running in temporary window mode.');
+  }
+  document.getElementById('configBanner').style.display = 'none';
+  loadData();
+}
+
+// ── DATA ─────────────────────────────────────────────────────────────────────
+let appData = { buildings: [] };
+let isSaving = false;
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+async function loadData() {
+  const url = getApiUrl();
+  if (!url) {
+    document.getElementById('configBanner').style.display = 'block';
+    setSync('error', 'Setup Needed');
+    renderAll();
+    return;
+  }
+  setSync('syncing', 'Loading…');
+  try {
+    const res = await fetch(url, { redirect: 'follow' });
+    appData = await res.json();
+    setSync('ok', 'Connected');
+    renderAll();
+  } catch(e) {
+    setSync('error', 'Offline');
+    toast('Could not reach Google Sheet — using local layout fallback');
+    
+    let cached = null;
+    try { cached = localStorage.getItem('pm_cache'); } catch(err) {}
+    
+    if (cached && cached !== 'null' && cached !== 'undefined') { 
+      try { appData = JSON.parse(cached); } catch(je) {}
+    }
+    renderAll();
+  }
+}
+
+async function saveData() {
+  const url = getApiUrl();
+  if (!url) { renderAll(); return; }
+  isSaving = true;
+  setSync('syncing', 'Saving…');
+  try {
+    localStorage.setItem('pm_cache', JSON.stringify(appData));
+  } catch(e) {}
+  
+  try {
+    await fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(appData)
+    });
+    setSync('ok', 'Saved');
+    toast('Saved to Google Sheet ✓');
+  } catch(e) {
+    setSync('error', 'Save failed');
+    toast('Saved locally — will sync when online');
+  }
+  isSaving = false;
+}
+
+// ── SYNC STATUS ───────────────────────────────────────────────────────────────
+function setSync(state, label) {
+  const dot = document.getElementById('syncDot');
+  if(dot) dot.className = 'sync-dot ' + (state === 'ok' ? '' : state);
+  const lbl = document.getElementById('syncLabel');
+  if(lbl) lbl.textContent = label;
+}
+
+// ── COMPUTED ──────────────────────────────────────────────────────────────────
+function totalRooms() { return (appData && appData.buildings) ? appData.buildings.reduce((a,b)=>a+(b.rooms?b.rooms.length:0),0) : 0; }
+function occupiedRooms() { return (appData && appData.buildings) ? appData.buildings.reduce((a,b)=>a+(b.rooms?b.rooms.filter(r=>r.status==='occupied').length:0),0) : 0; }
+function vacantRooms() { return totalRooms() - occupiedRooms(); }
+function monthlyIncome() { return (appData && appData.buildings) ? appData.buildings.reduce((a,b)=>a+(b.rooms?b.rooms.filter(r=>r.status==='occupied').reduce((x,r)=>x+(r.rent||0),0):0),0) : 0; }
+
+function renderStats() {
+  document.getElementById('st-total').textContent = totalRooms();
+  document.getElementById('st-occ').textContent = occupiedRooms();
+  document.getElementById('st-vac').textContent = vacantRooms();
+  document.getElementById('st-income').textContent = '₹' + monthlyIncome().toLocaleString('en-IN');
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderAll() { renderStats(); renderBuildings(); }
+
+function renderBuildings() {
+  const list = document.getElementById('buildings-list');
+  if (!appData || !appData.buildings || !appData.buildings.length) {
+    list.innerHTML = `<div class="empty"><i class="ti ti-building-off"></i><p>No buildings yet</p><span>Add your first building above to get started</span></div>`;
+    return;
+  }
+  list.innerHTML = appData.buildings.map(b => buildingHTML(b)).join('');
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y,m,dy] = d.split('-');
+  return `${dy} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]} ${y}`;
+}
+
+function buildingHTML(b) {
+  const occ = b.rooms ? b.rooms.filter(r=>r.status==='occupied').length : 0;
+  const vac = b.rooms ? b.rooms.filter(r=>r.status==='vacant').length : 0;
+  const roomsHTML = b.rooms ? b.rooms.map(r => roomHTML(b.id, r)).join('') : '';
+  return `
+  <div class="building-card">
+    <div class="building-header ${b.open===false?'collapsed':''}" onclick="toggleBuilding('${b.id}')">
+      <div class="building-left">
+        <div class="building-icon"><i class="ti ti-building"></i></div>
+        <div>
+          <div class="building-name">${esc(b.name)}</div>
+          <div class="building-addr">${esc(b.address||'')}</div>
+        </div>
+      </div>
+      <div class="building-right">
+        <span class="badge occupied"><i class="ti ti-user"></i>${occ} occupied</span>
+        <span class="badge vacant"><i class="ti ti-door-exit"></i>${vac} vacant</span>
+        <button class="btn sm" onclick="event.stopPropagation();openModal('building','${b.id}')" title="Edit"><i class="ti ti-edit"></i></button>
+        <button class="btn sm danger" onclick="event.stopPropagation();deleteBuilding('${b.id}')" title="Delete"><i class="ti ti-trash"></i></button>
+        <i class="ti ti-chevron-down chevron"></i>
+      </div>
+    </div>
+    ${b.open!==false ? `
+    <div class="rooms-body">
+      ${b.rooms && b.rooms.length ? `<div class="rooms-grid">${roomsHTML}</div>` : `<div style="text-align:center;padding:16px 0;color:var(--text3);font-size:13px">No rooms yet — add one below</div>`}
+      <div class="add-room-row">
+        <button class="add-room-btn" onclick="openModal('room','${b.id}')">
+          <i class="ti ti-plus"></i> Add Room
+        </button>
+      </div>
+    </div>` : ''}
+  </div>`;
+}
+
+function roomHTML(bid, r) {
+  const tenantSection = r.status === 'occupied' && r.tenant ? `
+    <div class="tenant-name"><i class="ti ti-user" style="font-size:12px;vertical-align:-1px;margin-right:3px"></i>${esc(r.tenant.name)}</div>
+    <div class="tenant-meta"><i class="ti ti-phone"></i> ${esc(r.tenant.phone||'—')}</div>
+    <div class="tenant-meta"><i class="ti ti-calendar"></i> In: ${fmtDate(r.tenant.moveIn)}</div>
+    ${r.tenant.moveOut ? `<div class="tenant-meta"><i class="ti ti-calendar-off"></i> Out: ${fmtDate(r.tenant.moveOut)}</div>` : ''}
+  ` : `<div style="font-size:12px;color:var(--text3);font-style:italic;margin:6px 0">No tenant</div>`;
+
+  const actions = r.status === 'vacant'
+    ? `<button class="btn sm success" onclick="openModal('tenant','${bid}','${r.id}')"><i class="ti ti-user-plus"></i> Add Tenant</button>`
+    : `<button class="btn sm" onclick="openModal('tenant','${bid}','${r.id}',true)"><i class="ti ti-edit"></i> Edit</button>
+       <button class="btn sm danger" onclick="vacateRoom('${bid}','${r.id}')"><i class="ti ti-user-minus"></i> Vacate</button>`;
+
+  return `
+  <div class="room-card ${r.status}">
+    <div class="room-top">
+      <div class="room-num">Room ${esc(r.num)}</div>
+      <span class="room-type">${esc(r.type||'')}</span>
+    </div>
+    <div class="room-status">${r.status==='occupied'?'● Occupied':'○ Vacant'}</div>
+    ${tenantSection}
+    <div class="room-rent">₹${(r.rent||0).toLocaleString('en-IN')}/mo</div>
+    <div class="room-actions">
+      ${actions}
+      <button class="btn sm danger" onclick="deleteRoom('${bid}','${r.id}')"><i class="ti ti-trash"></i></button>
+    </div>
+  </div>`;
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+let currentModal = null;
+
+function openModal(type, ...args) {
+  currentModal = { type, args };
+  const box = document.getElementById('modalBox');
+  const overlay = document.getElementById('modalOverlay');
+
+  if (type === 'building') {
+    const bid = args[0];
+    const b = bid ? appData.buildings.find(x=>x.id===bid) : null;
+    box.innerHTML = `
+      <div class="modal-title"><i class="ti ti-building"></i>${b ? 'Edit Building' : 'New Building'}</div>
+      <div class="form-group"><label>Building Name</label><input id="f-name" value="${b?esc(b.name):''}" placeholder="e.g. Sunrise Apartments" /></div>
+      <div class="form-group"><label>Address</label><input id="f-addr" value="${b?esc(b.address||''):''}" placeholder="e.g. Sector 12, Delhi" /></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn primary" onclick="saveBuilding('${bid||''}')">Save Building</button>
+      </div>`;
+  }
+
+  else if (type === 'room') {
+    const bid = args[0];
+    box.innerHTML = `
+      <div class="modal-title"><i class="ti ti-door"></i>Add Room</div>
+      <div class="form-row">
+        <div class="form-group"><label>Room No.</label><input id="f-num" placeholder="101" /></div>
+        <div class="form-group"><label>Type</label>
+          <select id="f-type"><option>Studio</option><option>1BHK</option><option>2BHK</option><option>3BHK</option><option>PG Room</option><option>Shop</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label>Monthly Rent (₹)</label><input id="f-rent" type="number" placeholder="12000" /></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn primary" onclick="saveRoom('${bid}')">Add Room</button>
+      </div>`;
+  }
+
+  else if (type === 'tenant') {
+    const bid = args[0], rid = args[1], isEdit = args[2];
+    const b = appData.buildings.find(x=>x.id===bid);
+    const r = b && b.rooms.find(x=>x.id===rid);
+    const t = r && r.tenant;
+    box.innerHTML = `
+      <div class="modal-title"><i class="ti ti-user"></i>${isEdit ? 'Edit Tenant' : 'Add Tenant'}</div>
+      <div class="form-group"><label>Full Name</label><input id="f-tname" value="${t?esc(t.name):''}" placeholder="Rahul Sharma" /></div>
+      <div class="form-group"><label>Phone</label><input id="f-tphone" value="${t?esc(t.phone||''):''}" placeholder="9876543210" /></div>
+      <div class="form-group"><label>Email</label><input id="f-temail" value="${t?esc(t.email||''):''}" placeholder="rahul@email.com" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Move-in Date</label><input id="f-tin" type="date" value="${t?t.moveIn:new Date().toISOString().slice(0,10)}" /></div>
+        <div class="form-group"><label>Move-out Date</label><input id="f-tout" type="date" value="${t&&t.moveOut?t.moveOut:''}" /></div>
+      </div>
+      <div class="form-group"><label>Monthly Rent (₹)</label><input id="f-rent" type="number" value="${r?r.rent:''}" /></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn primary" onclick="saveTenant('${bid}','${rid}')">Save Tenant</button>
+      </div>`;
+  }
+
+  overlay.style.display = 'flex';
+  setTimeout(() => box.querySelector('input')&&box.querySelector('input').focus(), 50);
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').style.display = 'none';
+  currentModal = null;
+}
+
+function closeModalOnOverlay(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function toggleBuilding(id) {
+  const b = appData.buildings.find(x=>x.id===id);
+  if (b) b.open = b.open === false ? true : false;
+  renderBuildings();
+}
+
+function deleteBuilding(id) {
+  if (!confirm('Delete this building and all its rooms?')) return;
+  appData.buildings = appData.buildings.filter(x=>x.id!==id);
+  saveData(); renderAll();
+}
+
+function deleteRoom(bid, rid) {
+  if (!confirm('Delete this room?')) return;
+  const b = appData.buildings.find(x=>x.id===bid);
+  if (b) b.rooms = b.rooms.filter(x=>x.id!==rid);
+  saveData(); renderAll();
+}
+
+function vacateRoom(bid, rid) {
+  const b = appData.buildings.find(x=>x.id===bid);
+  const r = b && b.rooms.find(x=>x.id===rid);
+  if (r) { r.status = 'vacant'; r.tenant = null; }
+  saveData(); renderAll();
+}
+
+function saveBuilding(bid) {
+  const name = document.getElementById('f-name').value.trim();
+  const addr = document.getElementById('f-addr').value.trim();
+  if (!name) { toast('Enter a building name'); return; }
+  if (bid) {
+    const b = appData.buildings.find(x=>x.id===bid);
+    b.name = name; b.address = addr;
+  } else {
+    appData.buildings.push({ id: uid(), name, address: addr, open: true, rooms: [] });
+  }
+  closeModal(); saveData(); renderAll();
+}
+
+function saveRoom(bid) {
+  const num = document.getElementById('f-num').value.trim();
+  const type = document.getElementById('f-type').value;
+  const rent = parseInt(document.getElementById('f-rent').value) || 0;
+  if (!num) { toast('Enter a room number'); return; }
+  const b = appData.buildings.find(x=>x.id===bid);
+  if (!b.rooms) b.rooms = [];
+  b.rooms.push({ id: uid(), num, type, rent, status: 'vacant', tenant: null });
+  closeModal(); saveData(); renderAll();
+}
+
+function saveTenant(bid, rid) {
+  const name = document.getElementById('f-tname').value.trim();
+  if (!name) { toast('Enter tenant name'); return; }
+  const b = appData.buildings.find(x=>x.id===bid);
+  const r = b && b.rooms.find(x=>x.id===rid);
+  if (r) {
+    r.status = 'occupied';
+    r.tenant = {
+      name,
+      phone: document.getElementById('f-tphone').value.trim(),
+      email: document.getElementById('f-temail').value.trim(),
+      moveIn: document.getElementById('f-tin').value,
+      moveOut: document.getElementById('f-tout').value
+    };
+    const rent = parseInt(document.getElementById('f-rent').value);
+    if (rent) r.rent = rent;
+  }
+  closeModal(); saveData(); renderAll();
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+loadData();
+</script>
+</body>
+</html>
